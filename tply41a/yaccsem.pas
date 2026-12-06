@@ -477,6 +477,8 @@ procedure check_action_chunk;
       begin
         if chunk_rules>=action_chunk_size then
           begin
+            writeln(yyout, '  else');
+            writeln(yyout, '    Assert(false); (* rule not in this action procedure *)');
             writeln(yyout, '  end;');
             writeln(yyout, 'end(*yyaction_', n_chunks, '*);');
             writeln(yyout);

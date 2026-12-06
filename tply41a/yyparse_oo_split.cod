@@ -18,6 +18,8 @@ begin
   (* actions, in procedures yyaction_1 .. yyaction_n: *)
   case yyruleno of
 %%
+  else
+    Assert(false); (* rule not in this action procedure *)
   end;
 end(*yyaction_n*);
 
