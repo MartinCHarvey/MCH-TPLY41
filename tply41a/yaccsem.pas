@@ -81,6 +81,15 @@ procedure definitions;
 procedure copy_code;
   (* copy Turbo Pascal code section ( %{ ... %} ) to output file *)
 
+procedure copy_local_code;
+  (* like copy_code, for the local declarations at the start of the rules
+     section; also keeps them, so that with -split they can be repeated in
+     each action procedure *)
+
+procedure end_actions;
+  (* with -oo -split: close the last action procedure and write the
+     dispatch to the action procedures; otherwise does nothing *)
+
 procedure copy_action;
   (* copy an action to the output file *)
 
@@ -116,6 +125,29 @@ implementation
 
 uses YaccBase, YaccTabl, YaccClos, YaccLR0, YaccLook,
   YaccPars, YaccMsgs, YaccClassDefs;
+
+(* With -split (object oriented output only), the actions are written into
+   several procedures yyaction_1 .. yyaction_n of at most action_chunk_size
+   rules each, and yyaction dispatches to them by rule number. A single
+   action routine for a large grammar can exhaust the Delphi compiler's
+   memory (F2046). *)
+
+const
+
+action_chunk_size = 100;   (* rules per action procedure *)
+max_action_chunks = 1000;
+max_local_lines   = 500;   (* lines of local declarations kept *)
+
+var
+
+n_chunks    : Integer;     (* action procedures written so far *)
+chunk_rules : Integer;     (* rules in the current action procedure *)
+chunk_first : array [1..max_action_chunks] of Integer;
+                           (* first rule number of each action procedure *)
+n_local_lines : Integer;
+local_lines : array [1..max_local_lines] of String;
+                           (* local declarations, repeated in each action
+                              procedure *)
 
 procedure yyerror ( msg : String );
   begin
@@ -339,7 +371,15 @@ begin
 
       WriteLn(yyout, 'function ' + Tmp + '.yyparse : Integer;');
       WriteLn(yyout);
-      WriteLn(yyout, 'procedure yyaction ( yyruleno : Integer );');
+      if split_actions then
+        begin
+          WriteLn(yyout, 'procedure yyaction_1 ( yyruleno : Integer );');
+          n_chunks := 1;
+          chunk_first[1] := 0;
+          chunk_rules := 0;
+        end
+      else
+        WriteLn(yyout, 'procedure yyaction ( yyruleno : Integer );');
     end
     else
       error('class name not defined.');
@@ -385,6 +425,89 @@ procedure copy_code;
           next_char;
         end;
   end(*copy_code*);
+
+procedure copy_local_code;
+  var str_state : Boolean; cur : String;
+  procedure keep_line;
+    begin
+      if n_local_lines>=max_local_lines then
+        fatal('too many lines of local declarations in rules section');
+      inc(n_local_lines);
+      local_lines[n_local_lines] := cur;
+      cur := '';
+    end(*keep_line*);
+  begin
+    n_local_lines := 0;
+    cur := '';
+    str_state := false;
+    while act_char<>#0 do
+      if act_char=nl then
+        begin
+          writeln(yyout);
+          keep_line;
+          next_char;
+        end
+      else if act_char='''' then
+        begin
+          write(yyout, '''');
+          cur := cur+'''';
+          str_state := not str_state;
+          next_char;
+        end
+      else if not str_state and (act_char='%') and (lookahead_char='}') then
+        begin
+          if cur<>'' then keep_line;
+          exit;
+        end
+      else
+        begin
+          write(yyout, act_char);
+          cur := cur+act_char;
+          next_char;
+        end;
+    if cur<>'' then keep_line;
+  end(*copy_local_code*);
+
+procedure check_action_chunk;
+  (* with -oo -split: called before each case label is written; starts a
+     new action procedure when the current one is full *)
+  var i : Integer;
+  begin
+    if object_oriented and split_actions then
+      begin
+        if chunk_rules>=action_chunk_size then
+          begin
+            writeln(yyout, '  end;');
+            writeln(yyout, 'end(*yyaction_', n_chunks, '*);');
+            writeln(yyout);
+            if n_chunks>=max_action_chunks then
+              fatal('too many action procedures');
+            inc(n_chunks);
+            chunk_first[n_chunks] := n_rules;
+            chunk_rules := 0;
+            writeln(yyout, 'procedure yyaction_', n_chunks, ' ( yyruleno : Integer );');
+            for i := 1 to n_local_lines do
+              writeln(yyout, local_lines[i]);
+            writeln(yyout, 'begin');
+            writeln(yyout, '  case yyruleno of');
+          end;
+        inc(chunk_rules);
+      end;
+  end(*check_action_chunk*);
+
+procedure end_actions;
+  var i : Integer;
+  begin
+    if object_oriented and split_actions then
+      begin
+        (* template: close last action procedure, start yyaction *)
+        next_section;
+        for i := n_chunks downto 2 do
+          writeln(yyout, '    if yyruleno>=', chunk_first[i],
+                         ' then yyaction_', i, '(yyruleno) else');
+        writeln(yyout, '    yyaction_1(yyruleno);');
+      end;
+  end(*end_actions*);
 
 procedure scan_val;
   (* process a $ value in an action
@@ -591,6 +714,7 @@ procedure start_body;
   begin
     act_rule.rhs_len := 0;
     p_act := false;
+    check_action_chunk;
     writeln(yyout, n_rules:4, ' : begin');
   end(*start_body*);
 
@@ -626,6 +750,7 @@ procedure add_rule_action;
     add_rule(newRuleRec(r));
     rule_prec^[n_rules+1] := rule_prec^[n_rules];
     rule_prec^[n_rules] := 0;
+    check_action_chunk;
     writeln(yyout, n_rules:4, ' : begin');
   end(*add_rule_action*);
 

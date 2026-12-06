@@ -279,6 +279,8 @@ var
 
 verbose           : Boolean;          (* status of the verbose option *)
 object_oriented   : Boolean;          (* status of the OO option *)
+split_actions     : Boolean;          (* status of the split option:
+                                         actions in several procedures *)
 debug             : Boolean;          (* status of the debug option *)
 startnt           : Integer;          (* start nonterminal of grammar
                                          (0 if undefined) *)
@@ -928,6 +930,7 @@ var i : Integer;
 begin
   verbose          := false;
   object_oriented  := false;
+  split_actions    := false;
   debug            := false;
   startnt          := 0;
 
