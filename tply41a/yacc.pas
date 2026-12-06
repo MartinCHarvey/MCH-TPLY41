@@ -269,6 +269,7 @@ begin
          oo_impl; 
        end;
   32 : begin
+         end_actions;
          next_section;
          generate_parser;
          next_section; 
@@ -427,7 +428,7 @@ begin
          yyval := yyv[yysp-1];
        end;
   78 : begin
-         copy_code; 
+         copy_local_code; 
        end;
   79 : begin
          next_section; 
@@ -2574,6 +2575,8 @@ begin
     if copy(paramStr(i), 1, 1)='-' then
       if upper(paramStr(i))='-OO' then
         object_oriented := true
+      else if upper(paramStr(i))='-SPLIT' then
+        split_actions := true
       else if upper(paramStr(i))='-V' then
         verbose := true
       else if upper(paramStr(i))='-D' then
@@ -2601,6 +2604,12 @@ begin
       halt(1);
     end;
 
+  if split_actions and not object_oriented then
+    begin
+      writeln('-split requires -oo');
+      halt(1);
+    end;
+
   if pasfilename='' then pasfilename := root(yfilename)+'.pas';
   if lstfilename='' then lstfilename := root(yfilename)+'.lst';
 
@@ -2616,7 +2625,9 @@ begin
 
   (* search code template in current directory, then on path where Yacc
      was executed from: *)
-  if object_oriented then
+  if object_oriented and split_actions then
+    codfilename := codfilepath + 'yyparse_oo_split.cod'
+  else if object_oriented then
     codfilename := codfilepath + 'yyparse_oo.cod'
   else
     codfilename := codfilepath + 'yyparse.cod';
@@ -2624,7 +2635,9 @@ begin
   reset(yycod);
   if ioresult<>0 then
     begin
-      if object_oriented then
+      if object_oriented and split_actions then
+        codfilename := codfilepath+'..\..\yyparse_oo_split.cod'
+      else if object_oriented then
         codfilename := codfilepath+'..\..\yyparse_oo.cod'
       else
         codfilename := codfilepath+'..\..\yyparse.cod';

@@ -65,7 +65,7 @@ usage   = 'Usage: pyacc [options] yacc-file[.y] [output-file[.pas]]';
 {$else}
 usage   = 'Usage: yacc [options] yacc-file[.y] [output-file[.pas]]';
 {$endif}
-options = 'Options: -v verbose, -d debug, -oo object oriented';
+options = 'Options: -v verbose, -d debug, -oo object oriented, -split split actions (with -oo)';
 
 (* command line error messages: *)
 
