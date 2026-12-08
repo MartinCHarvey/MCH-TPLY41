@@ -99,7 +99,6 @@ end;
 
 procedure TPLYParser.yyerror ( msg : String );
   begin
-    Lexer.YYOutWriteLn(msg);
     //Could encounter error *after* yywrap, so streams left open.
     Lexer.YYOutWriteLn( ' Line: ' + IntToStr(Lexer.yylineno) + CR_LF +
                         ' Col: ' + IntToStr(Lexer.yycolno) + CR_LF +
@@ -107,6 +106,7 @@ procedure TPLYParser.yyerror ( msg : String );
                         ' PrevLine: ' + IntToStr(Lexer.yyprevlineno) + CR_LF +
                         ' PrevCol: ' + IntToStr(Lexer.yyprevcolno) + CR_LF +
                         ' PrevToken: ''' + UTF8ToWideString(Lexer.yyprevtext) + '''' + CR_LF);
+    Lexer.YYOutWriteLn( ' Error: ' + msg);
   end(*yyerrmsg*);
 
 procedure TPLYParser.yyclearin;
